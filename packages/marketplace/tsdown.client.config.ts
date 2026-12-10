@@ -13,7 +13,6 @@ const externals = [
   '@deepseek-ai/cordis',
   '@deepseek-ai/dsh-api-gateway/client',
   '@deepseek-ai/dsh-client-locale/client',
-  '@deepseek-ai/dsh-client-runtime/client',
   '@deepseek-ai/dsh-client-ui-settings/client',
   '@deepseek-ai/dsh-client-ui-slots',
   'react',

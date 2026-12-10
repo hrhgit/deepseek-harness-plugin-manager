@@ -17,7 +17,7 @@ The runtime catalog is fetched through GitHub's Contents API with its raw media 
 ```sh
 pnpm --filter @ruihuahe/dsh-plugin-marketplace run build
 pnpm --filter @ruihuahe/dsh-plugin-marketplace pack
-dsh plugin --profile web add ./packages/marketplace/hrhgit-dsh-plugin-marketplace-0.1.0.tgz
+dsh plugin --profile web add ./packages/marketplace/ruihuahe-dsh-plugin-marketplace-0.2.0.tgz
 ```
 
 The browser persists two normal preferences: the search query under `dsh-plugin-marketplace.marketplace.global.query.v1` and the availability filter under `dsh-plugin-marketplace.marketplace.global.status_filter.v3`. The old status filter is intentionally not migrated because its enum semantics changed. Selection, confirmation, progress, and operation feedback are transient.

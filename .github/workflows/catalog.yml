@@ -10,6 +10,11 @@ on:
         required: false
         default: false
         type: boolean
+      repository_limit:
+        description: "Optional maximum number of topic repositories to inspect (default 1000, max 20000)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -38,6 +43,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CATALOG_FULL_RECONCILE: ${{ inputs.full_reconcile || 'false' }}
+          GITHUB_REPOSITORY_LIMIT: ${{ inputs.repository_limit || '' }}
       - name: Commit catalog changes
         run: |
           git add catalog/v2/catalog.json catalog/v2/scan-state.json

@@ -24,7 +24,7 @@ const receipt = z.object({
   status: z.union([z.literal('installed'), z.literal('already-installed')]), profileName: z.string(), packageName: z.string(),
   version: z.string(), restartRequired: z.boolean(), message: z.string(),
 }).readonly()
-const strict = (typeSymbol: string, schema: z.ZodType) => ({ mode: 'strict' as const, typeSymbol, schema })
+const strict = (typeSymbol: string, schema: z.ZodType) => ({ mode: 'strict' as const, typeSymbol, create: () => schema })
 const parameter = (name: string, schema: z.ZodType) => ({
   name, wire: name, source: 'json' as const, codec: strict(`@ruihuahe/dsh-plugin-marketplace/types#${name}`, schema),
 })

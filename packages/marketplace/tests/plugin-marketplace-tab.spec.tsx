@@ -41,6 +41,19 @@ function props(overrides: Partial<PluginMarketplaceTabProps> = {}): PluginMarket
   }
 }
 
+if (window.localStorage === undefined) {
+  const store = new Map<string, string>()
+  const fallback: Storage = {
+    get length() { return store.size },
+    clear: () => store.clear(),
+    getItem: key => store.get(key) ?? null,
+    key: index => [...store.keys()][index] ?? null,
+    removeItem: key => { store.delete(key) },
+    setItem: (key, value) => { store.set(key, String(value)) },
+  }
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: fallback })
+}
+
 beforeEach(() => window.localStorage.clear())
 afterEach(cleanup)
 

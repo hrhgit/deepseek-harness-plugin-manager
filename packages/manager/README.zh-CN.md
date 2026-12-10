@@ -36,7 +36,7 @@ dsh plugin --profile web remove dsh-plugin-manager
 pnpm install
 pnpm run build
 pnpm --filter dsh-plugin-manager pack
-dsh plugin --profile web add ./packages/manager/dsh-plugin-manager-0.1.0.tgz
+dsh plugin --profile web add ./packages/manager/dsh-plugin-manager-0.2.0.tgz
 ```
 
 Git 安装会运行 `prepare`，pnpm 10 及更高版本要求用户明确授权构建脚本。npm 正式包和 tarball 已包含 `lib/`，不需要安装时构建权限。

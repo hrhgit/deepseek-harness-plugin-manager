@@ -1,7 +1,8 @@
 /** Browser entry registering the DeepSeek Harness plugin manager settings tab. */
 import type {} from '@deepseek-ai/dsh-api-gateway/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import remoteContribution from 'dsh-plugin-manager/remote'
 import { PluginManagerTab, type PluginManagerTabApi } from './PluginManagerTab.js'
@@ -15,13 +16,13 @@ export const inject = ['slots', 'locale', 'remote']
 export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
   const disposeRemote = await ctx.remote.$mount(remoteContribution)
   const disposeLocale = ctx.locale.register('settings.pluginManager', { zh, en })
-  const feature = ctx.inject(['remote.pluginManager'], (scope: ClientContext) => {
+  const feature = ctx.inject(['remote.dshPluginManager'], (scope: ClientContext) => {
     const t = scope.locale.bind('settings.pluginManager')
     const api: PluginManagerTabApi = {
-      list: async () => unwrap(await scope.remote.pluginManager.list()),
-      setEnabled: async (entryId, enabled) => unwrap(await scope.remote.pluginManager.setEnabled(entryId, enabled)),
-      setCategoryEnabled: async (category, enabled) => unwrap(await scope.remote.pluginManager.setCategoryEnabled(category, enabled)),
-      setPackageEnabled: async (packageName, enabled) => unwrap(await scope.remote.pluginManager.setPackageEnabled(packageName, enabled)),
+      list: async () => unwrap(await scope.remote.dshPluginManager.list()),
+      setEnabled: async (entryId, enabled) => unwrap(await scope.remote.dshPluginManager.setEnabled(entryId, enabled)),
+      setCategoryEnabled: async (category, enabled) => unwrap(await scope.remote.dshPluginManager.setCategoryEnabled(category, enabled)),
+      setPackageEnabled: async (packageName, enabled) => unwrap(await scope.remote.dshPluginManager.setPackageEnabled(packageName, enabled)),
     }
     scope.slots.inject('settings.plugins.tab', () => scope.slots.register({
       name: 'settings.plugins.tab', id: 'all', order: 10, label: () => t('tab'), locale: 'settings.pluginManager', inject: () => ({ ...api, t }),

@@ -33,8 +33,10 @@ const DEFAULT_PROTECTED_IDS = new Set([
   'include',
   'locale',
   'modules',
+  'plugin-manager',
   'runtime',
   'timer',
+  'ui-plugin-manager',
   'ui-settings',
   'ui-settings-general',
   'ui-settings-plugins',
@@ -74,7 +76,7 @@ export class PluginManager extends TypertRemoteService {
   private mutationTail: Promise<void> = Promise.resolve()
 
   constructor(ctx: Context, config: Config = {}) {
-    super(ctx, 'pluginManager')
+    super(ctx, 'dshPluginManager')
     const resolvedConfig = Config.parse(config)
     this.protectedIds = new Set([...DEFAULT_PROTECTED_IDS, ...resolvedConfig.protectedEntries])
     this.settleTimeoutMs = resolvedConfig.settleTimeoutMs
@@ -200,7 +202,7 @@ export class PluginManager extends TypertRemoteService {
     const deadline = Date.now() + this.settleTimeoutMs
     while (Date.now() < deadline) {
       const entry = this.ctx.loader.resolve(entryId)
-      if (!entry.disabled === enabled && entry._initTask === undefined && entry._disposing === 0) return
+      if (!entry.disabled === enabled && entry._initTask === undefined && entry.fiber?.inertia === undefined && entry.fiber?.state !== 5) return
       await new Promise(resolve => setTimeout(resolve, 25))
     }
     throw new Error(`Timed out waiting for ${entryId} to become ${enabled ? 'enabled' : 'disabled'}.`)

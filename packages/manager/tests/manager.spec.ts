@@ -25,7 +25,7 @@ async function harness(): Promise<{ ctx: Context; manager: PluginManager; featur
   ctx.loader.resolve(siblingId).options.name = '@fixture/tool/host'
   ctx.loader.resolve(selfId).options.name = 'dsh-plugin-manager'
   await ctx.plugin(PluginManager, { settleTimeoutMs: 500 })
-  const manager = ctx.get('pluginManager') as PluginManager
+  const manager = ctx.get('dshPluginManager') as PluginManager
   return { ctx, manager, featureId, siblingId, selfId, patch: join(directory, 'cordis.patch.yml') }
 }
 

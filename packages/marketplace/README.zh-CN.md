@@ -17,7 +17,7 @@
 ```sh
 pnpm --filter @ruihuahe/dsh-plugin-marketplace run build
 pnpm --filter @ruihuahe/dsh-plugin-marketplace pack
-dsh plugin --profile web add ./packages/marketplace/hrhgit-dsh-plugin-marketplace-0.1.0.tgz
+dsh plugin --profile web add ./packages/marketplace/ruihuahe-dsh-plugin-marketplace-0.2.0.tgz
 ```
 
 浏览器持久化两项普通偏好：搜索条件使用 `dsh-plugin-marketplace.marketplace.global.query.v1`，可安装性筛选使用 `dsh-plugin-marketplace.marketplace.global.status_filter.v3`。旧的状态筛选不会迁移，因为枚举语义已经变化。当前选择、安装确认、进度和反馈属于临时状态，不会恢复。

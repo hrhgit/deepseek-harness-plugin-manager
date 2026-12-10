@@ -38,7 +38,7 @@ For a local checkout or tarball:
 pnpm install
 pnpm run build
 pnpm --filter dsh-plugin-manager pack
-dsh plugin --profile web add ./packages/manager/dsh-plugin-manager-0.1.0.tgz
+dsh plugin --profile web add ./packages/manager/dsh-plugin-manager-0.2.0.tgz
 ```
 
 Git installs run the `prepare` build and require explicit build-script authorization under pnpm 10 and newer. Published npm packages and tarballs already contain `lib/` and do not need install-time build permission.
@@ -89,7 +89,7 @@ git tag "dsh-plugin-manager@<version>"
 git push origin main --tags
 ```
 
-The package has one Host entry, one browser entry, generated Typert Remote artifacts, and one `dsh.bundle` patch. It targets the pre-release `0.1.x` Harness APIs; review release notes before upgrading peer dependencies.
+The package has one Host entry, one browser entry, generated Typert Remote artifacts, and one `dsh.bundle` patch. It targets the pre-release `0.2.x` Harness APIs; review release notes before upgrading peer dependencies.
 
 Plugin discovery and npm installation belong to the independent `@ruihuahe/dsh-plugin-marketplace` package in this repository. The manager remains focused on enablement and runtime state for installed plugins.
 

@@ -17,11 +17,11 @@ const mutationItem = z.object({
 const receipt = z.object({ enabled: z.boolean(), items: z.array(mutationItem).readonly(), snapshot }).readonly()
 const category = z.enum(['official', 'third-party'])
 
-const strict = (typeSymbol: string, schema: z.ZodType) => ({ mode: 'strict' as const, typeSymbol, schema })
+const strict = (typeSymbol: string, schema: z.ZodType) => ({ mode: 'strict' as const, typeSymbol, create: () => schema })
 const parameter = (name: string, schema: z.ZodType) => ({ name, wire: name, source: 'json' as const, codec: strict(`dsh-plugin-manager/types#${name}`, schema) })
 const descriptor = (method: string, parameters: readonly ReturnType<typeof parameter>[], result: z.ZodType, typeName = 'MutationReceipt') => ({
-  id: `dsh-plugin-manager#pluginManager/${method}`,
-  service: 'pluginManager', namespace: 'pluginManager', method, invocation: { kind: 'direct' as const }, parameters,
+  id: `dsh-plugin-manager#dshPluginManager/${method}`,
+  service: 'dshPluginManager', namespace: 'dshPluginManager', method, invocation: { kind: 'direct' as const }, parameters,
   result: strict(`dsh-plugin-manager/types#${typeName}`, result),
 })
 
@@ -42,13 +42,13 @@ export const TYPERT = {
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteMap {
-    'pluginManager/list': () => Promise<RemoteResult<PluginManagerSnapshot>>
-    'pluginManager/setEnabled': (entryId: string, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>
-    'pluginManager/setCategoryEnabled': (category: PluginCategory, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>
-    'pluginManager/setPackageEnabled': (packageName: string, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>
+    'dshPluginManager/list': () => Promise<RemoteResult<PluginManagerSnapshot>>
+    'dshPluginManager/setEnabled': (entryId: string, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>
+    'dshPluginManager/setCategoryEnabled': (category: PluginCategory, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>
+    'dshPluginManager/setPackageEnabled': (packageName: string, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>
   }
   interface TypertRemoteNamespaceMap {
-    pluginManager: {
+    dshPluginManager: {
       list: () => Promise<RemoteResult<PluginManagerSnapshot>>
       setEnabled: (entryId: string, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>
       setCategoryEnabled: (category: PluginCategory, enabled: boolean) => Promise<RemoteResult<MutationReceipt>>

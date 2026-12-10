@@ -19,6 +19,7 @@ const DEFAULT_NPM_REGISTRY = 'https://registry.npmjs.org'
 const GITHUB_RAW_ACCEPT = 'application/vnd.github.raw+json'
 const DEFAULT_REPOSITORY_BATCH_SIZE = 8
 const DEFAULT_REPOSITORY_LIMIT = 1_000
+const MAX_REPOSITORY_LIMIT = 20_000
 const DEFAULT_PACKAGE_MANIFEST_LIMIT = 64
 
 const searchSchema = z.object({
@@ -31,6 +32,7 @@ const searchSchema = z.object({
     description: z.string().nullable().optional(),
     topics: z.array(z.string()).optional(),
     license: z.object({ spdx_id: z.string().nullable() }).nullable().optional(),
+    pushed_at: z.string().optional(),
     archived: z.boolean(),
     fork: z.boolean(),
   })),
@@ -44,11 +46,12 @@ const npmRepositorySchema = z.union([
   z.string().trim().min(1),
   z.object({ url: z.string().trim().min(1) }).passthrough(),
 ])
+const npmVersionSchema = z.object({
+  repository: npmRepositorySchema,
+  dsh: z.unknown().optional(),
+}).passthrough()
 const npmSchema = z.object({
-  versions: z.record(z.string(), z.object({
-    repository: npmRepositorySchema,
-    dsh: z.unknown().optional(),
-  }).passthrough()),
+  versions: z.record(z.string(), z.unknown()),
 })
 
 export interface CatalogCollectorConfig {
@@ -105,6 +108,19 @@ function boundedInteger(value: number | undefined, fallback: number, minimum: nu
   return Math.max(minimum, Math.min(maximum, Math.floor(value)))
 }
 
+function formatGithubTimestamp(value: string): string {
+  const ms = Date.parse(value)
+  if (!Number.isFinite(ms)) return value.trim()
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
+}
+
+function pushedQualifier(lowerBound: string | undefined, upperBound: string | undefined): string {
+  if (lowerBound !== undefined && upperBound !== undefined) return ` pushed:${lowerBound}..${upperBound}`
+  if (lowerBound !== undefined) return ` pushed:>=${lowerBound}`
+  if (upperBound !== undefined) return ` pushed:<=${upperBound}`
+  return ''
+}
+
 function batches<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
   const result: (readonly T[])[] = []
   for (let index = 0; index < items.length; index += size) result.push(items.slice(index, index + size))
@@ -146,7 +162,7 @@ export class CatalogCollector {
     this.npmRegistryUrl = (config.npmRegistryUrl ?? DEFAULT_NPM_REGISTRY).replace(/\/$/, '')
     this.timeoutMs = config.requestTimeoutMs ?? 15_000
     this.repositoryBatchSize = boundedInteger(config.githubRepositoryBatchSize, DEFAULT_REPOSITORY_BATCH_SIZE, 1, 32)
-    this.repositoryLimit = boundedInteger(config.githubRepositoryLimit, DEFAULT_REPOSITORY_LIMIT, 1, 1_000)
+    this.repositoryLimit = boundedInteger(config.githubRepositoryLimit, DEFAULT_REPOSITORY_LIMIT, 1, MAX_REPOSITORY_LIMIT)
     this.githubToken = config.githubToken?.trim() === '' ? undefined : config.githubToken
     this.previousCatalog = config.previousCatalog
     this.incrementalSince = config.incrementalSince
@@ -183,25 +199,55 @@ export class CatalogCollector {
     readonly warnings: readonly { code: string, message: string }[]
   }> {
     const repositories = new Map<string, GithubRepository>()
-    let totalCount = 0
-    for (let page = 1; page <= 10 && repositories.size < this.repositoryLimit; page += 1) {
-      const url = new URL(`${this.githubApiUrl}/search/repositories`)
-      const incremental = this.incrementalSince === undefined ? '' : ` updated:>=${this.incrementalSince}`
-      url.searchParams.set('q', `topic:${this.githubTopic} archived:false fork:false${incremental}`)
-      url.searchParams.set('sort', 'updated')
-      url.searchParams.set('order', 'desc')
-      url.searchParams.set('per_page', '100')
-      url.searchParams.set('page', String(page))
-      const response = await this.request(url, { headers: { accept: 'application/vnd.github+json' } }, true)
-      if (!response.ok) throw new Error(`GitHub search page ${page} returned HTTP ${response.status}`)
-      const result = searchSchema.parse(await response.json())
-      totalCount = result.total_count
-      for (const repository of result.items) {
-        if (!repository.archived && !repository.fork) repositories.set(repository.full_name, repository)
-        if (repositories.size >= this.repositoryLimit) break
+    const lowerBound = this.incrementalSince === undefined ? undefined : formatGithubTimestamp(this.incrementalSince)
+    let upperBound: string | undefined
+    let initialTotalCount: number | undefined
+
+    while (repositories.size < this.repositoryLimit) {
+      const sizeBeforeWindow = repositories.size
+      let windowTotalCount = 0
+      let lastPageLength = 0
+      let earliestPushedAt: string | undefined
+
+      for (let page = 1; page <= 10 && repositories.size < this.repositoryLimit; page += 1) {
+        const url = new URL(`${this.githubApiUrl}/search/repositories`)
+        url.searchParams.set('q', `topic:${this.githubTopic} archived:false fork:false${pushedQualifier(lowerBound, upperBound)}`)
+        url.searchParams.set('sort', 'updated')
+        url.searchParams.set('order', 'desc')
+        url.searchParams.set('per_page', '100')
+        url.searchParams.set('page', String(page))
+        const response = await this.request(url, { headers: { accept: 'application/vnd.github+json' } }, true)
+        if (!response.ok) throw new Error(`GitHub search page ${page} returned HTTP ${response.status}`)
+        const result = searchSchema.parse(await response.json())
+        if (initialTotalCount === undefined) initialTotalCount = result.total_count
+        windowTotalCount = result.total_count
+        lastPageLength = result.items.length
+        for (const repository of result.items) {
+          if (repository.pushed_at !== undefined) {
+            const pushedMs = Date.parse(repository.pushed_at)
+            if (Number.isFinite(pushedMs) && (earliestPushedAt === undefined || pushedMs < Date.parse(earliestPushedAt))) {
+              earliestPushedAt = repository.pushed_at
+            }
+          }
+          if (!repository.archived && !repository.fork) repositories.set(repository.full_name, repository)
+          if (repositories.size >= this.repositoryLimit) break
+        }
+        if (result.items.length < 100) break
       }
-      if (result.items.length < 100) break
+
+      if (repositories.size >= this.repositoryLimit) break
+      if (windowTotalCount <= 1_000 || lastPageLength < 100) break
+      if (earliestPushedAt === undefined || repositories.size === sizeBeforeWindow) break
+
+      const formattedEarliest = formatGithubTimestamp(earliestPushedAt)
+      const nextUpperBound = upperBound !== undefined && Date.parse(formattedEarliest) >= Date.parse(upperBound)
+        ? formatGithubTimestamp(new Date(Date.parse(upperBound) - 1_000).toISOString())
+        : formattedEarliest
+      if (lowerBound !== undefined && Date.parse(nextUpperBound) < Date.parse(lowerBound)) break
+      upperBound = nextUpperBound
     }
+
+    const totalCount = initialTotalCount ?? 0
     const warnings: Array<{ code: string, message: string }> = []
     if (totalCount > repositories.size) {
       warnings.push({
@@ -356,9 +402,15 @@ export class CatalogCollector {
     } catch (error) {
       throw new CandidateValidationError('package-invalid', `${packageName} has invalid npm metadata: ${this.errorMessage(error)}`)
     }
-    const published = metadata.versions[version]
-    if (published === undefined) {
+    const rawPublished = metadata.versions[version]
+    if (rawPublished === undefined) {
       throw new CandidateValidationError('package-unpublished', `${packageName}@${version} is not published on npm`)
+    }
+    let published: z.infer<typeof npmVersionSchema>
+    try {
+      published = npmVersionSchema.parse(rawPublished)
+    } catch (error) {
+      throw new CandidateValidationError('package-invalid', `${packageName}@${version} has invalid npm metadata: ${this.errorMessage(error)}`)
     }
     const repository = typeof published.repository === 'string' ? published.repository : published.repository.url
     if (canonicalGithubRepository(repository) !== expectedRepository) {
@@ -390,7 +442,10 @@ export class CatalogCollector {
   }
 
   private withCarriedCoverageWarning(warnings: readonly { code: string, message: string }[]): readonly { code: string, message: string }[] {
-    const carried = this.previousCatalog?.warnings.filter(item => item.code === 'github-results-truncated') ?? []
+    const hasFreshTruncation = warnings.some(item => item.code === 'github-results-truncated')
+    const carried = hasFreshTruncation
+      ? []
+      : this.previousCatalog?.warnings.filter(item => item.code === 'github-results-truncated') ?? []
     return [...new Map([...carried, ...warnings].map(item => [`${item.code}:${item.message}`, item])).values()]
   }
 
